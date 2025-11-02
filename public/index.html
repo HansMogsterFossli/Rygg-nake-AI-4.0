@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ryggdemo v4 — AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  body{font-family:Inter,system-ui,Arial;background:#f5f8fb;margin:0;display:flex;flex-direction:column;align-items:center;min-height:100vh;}
+  .app{width:920px;max-width:96%;margin-top:30px;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(15,30,60,0.08);overflow:hidden;}
+  header{padding:18px 22px;border-bottom:1px solid #eef2f7;}
+  h1{margin:0;font-size:20px;color:#123d7a;}
+  .chat{height:580px;padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto;background:linear-gradient(180deg,#fff, #fbfdff);}
+  .bubble{max-width:78%;padding:12px 16px;border-radius:14px;line-height:1.4;box-shadow:0 2px 4px rgba(0,0,0,0.03);}
+  .ai{background:#e8f0ff;align-self:flex-start;}
+  .user{background:#e6ffe9;align-self:flex-end;}
+  .controls{display:flex;padding:16px;border-top:1px solid #eef2f7;gap:8px;}
+  input[type=text]{flex:1;padding:12px;border-radius:10px;border:1px solid #dbe7ff;font-size:15px;}
+  button{background:#1360d6;color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600;}
+  .secondary{background:#eef4ff;color:#123d7a;}
+  footer{padding:12px;text-align:center;color:#7b8794;font-size:13px;}
+  .note{font-size:13px;color:#6b7785;margin-top:6px;}
+</style>
+</head>
+<body>
+<div class="app" role="application">
+  <header>
+    <h1>AI-basert spørreskjema — Rygg & Nakke</h1>
+    <div class="note">Svar så ærlig du kan. Dette er en demo — bruk fiktive pasientdata. Maks 10 svar.</div>
+  </header>
+  <div id="chat" class="chat"></div>
+  <div class="controls">
+    <input id="input" type="text" placeholder="Skriv svaret ditt her..." autocomplete="off"/>
+    <button id="send">Send</button>
+    <button id="finish" class="secondary">Avslutt & lagre</button>
+    <button id="lege" class="secondary">For leger</button>
+  </div>
+  <footer>Prototype av Hans & Erik — NNRR-demo</footer>
+</div>
+
+<script>
+const chatEl = document.getElementById("chat");
+const inputEl = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const finishBtn = document.getElementById("finish");
+const legeBtn = document.getElementById("lege");
+
+let sessionId = Math.random().toString(36).slice(2); // new session each load
+let messages = [
+  { role: "system", content: "Du er en fysioterapeut som kartlegger pasientens nakke- og ryggplager. Still ett spørsmål om gangen. Bruk enkle ord. Be om tall 0-10 der relevant. Maks 10 oppfølgingsspørsmål." }
+];
+
+function addBubble(role, text){
+  const d = document.createElement("div");
+  d.className = "bubble " + (role==="assistant" ? "ai" : role==="user" ? "user" : "");
+  d.textContent = text;
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+// start interview by asking server to generate first question
+async function startInterview(){
+  try{
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ sessionId, message: "Start intervju" })
+    });
+    const j = await res.json();
+    addBubble("assistant", j.reply);
+    messages.push({ role:"assistant", content:j.reply });
+  }catch(err){
+    addBubble("assistant", "Feil ved oppstart av AI (sjekk API-nøkkel).");
+  }
+}
+
+startInterview();
+
+sendBtn.onclick = async () => {
+  const t = inputEl.value.trim();
+  if(!t) return;
+  addBubble("user", t);
+  messages.push({ role:"user", content:t });
+  inputEl.value = "";
+  try{
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ sessionId, message: t })
+    });
+    const j = await res.json();
+    addBubble("assistant", j.reply);
+    messages.push({ role:"assistant", content:j.reply });
+    if(j.reply && j.reply.includes("KLAR TIL OPP_SUMMERING")){
+      addBubble("assistant", "AI: Du kan nå trykke 'Avslutt & lagre' for å opprette oppsummering.");
+    }
+  }catch(err){
+    addBubble("assistant", "Beklager, ingen respons.");
+  }
+};
+
+inputEl.addEventListener("keydown", e => { if(e.key==="Enter"){ sendBtn.click(); } });
+
+finishBtn.onclick = async () => {
+  try{
+    const res = await fetch("/api/summary", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ sessionId })
+    });
+    const j = await res.json();
+    if(j.summary){
+      addBubble("assistant", "Oppsummering lagret for legen.");
+      alert("Oppsummering lagret. Gå til 'For leger' for å hente den (passord kreves).");
+    } else {
+      alert("Kunne ikke lagre oppsummering.");
+    }
+  }catch(err){ alert("Feil ved lagring."); }
+};
+
+legeBtn.onclick = () => { window.location.href = "/lege.html"; };
+</script>
+</body>
+</html>

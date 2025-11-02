@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Lege – Oppsummeringer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  body{font-family:Inter,Arial;background:#f5f8fb;padding:20px;}
+  .box{max-width:1000px;margin:auto;background:#fff;border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(15,30,60,0.06);}
+  h2{color:#123d7a;margin:0 0 12px 0;}
+  input{padding:10px;border-radius:8px;border:1px solid #d7e6ff;width:220px;}
+  button{padding:10px 14px;border-radius:8px;border:none;background:#1360d6;color:#fff;margin-left:8px;}
+  table{width:100%;border-collapse:collapse;margin-top:12px;}
+  th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left;}
+  th{background:#e8f4ff;}
+</style>
+</head>
+<body>
+  <div class="box">
+    <h2>Lege – Oppsummeringer</h2>
+    <div id="login">
+      <input id="pw" type="password" placeholder="Passord"/>
+      <button onclick="login()">Logg inn</button>
+      <p id="msg"></p>
+    </div>
+    <div id="content" style="display:none;">
+      <table><thead><tr><th>Tid</th><th>Oppsummering</th><th>Last ned</th></tr></thead><tbody id="rows"></tbody></table>
+    </div>
+  </div>
+<script>
+async function login(){
+  const pw = document.getElementById("pw").value;
+  const res = await fetch("/api/login", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ password: pw }) });
+  const j = await res.json();
+  if(j.success){ document.getElementById("login").style.display="none"; document.getElementById("content").style.display="block"; loadData(); } else { document.getElementById("msg").textContent="Feil passord."; }
+}
+
+async function loadData(){
+  const res = await fetch("/api/data");
+  const all = await res.json();
+  const rows = document.getElementById("rows");
+  rows.innerHTML = "";
+  all.forEach((e,i)=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${e.time}</td><td>${e.summary}</td><td><a href="/api/download/${i}" target="_blank">Last ned</a></td>`;
+    rows.appendChild(tr);
+  });
+}
+</script>
+</body>
+</html>
